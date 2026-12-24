@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "asreval"
+version = "0.1.0"
+description = "Evaluation harness for a multilingual ASR dataset-curation pipeline"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.23", "pandas>=1.5"]
+
+[project.optional-dependencies]
+stats = ["scipy>=1.9"]   # exact z for non-95% intervals; 95% works without it
+jiwer = ["jiwer>=3.0"]   # only used by a cross-check test
+dev = ["pytest>=7"]
+
+[project.scripts]
+asreval = "asreval.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["asreval*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

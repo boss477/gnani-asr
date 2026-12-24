@@ -1,0 +1,22 @@
+{
+  "_comment": "Mapped to the real manifest (schema 1.0-local). Run from the gnani project folder: source_path is relative to it. start/end are offsets into source_path, so clips are cut from there.",
+  "fields": {
+    "audio_path": ["source_path"],
+    "recording_audio_path": ["source_path"],
+    "start": ["start_s"],
+    "end": ["end_s"],
+    "duration": ["duration_s"],
+    "sampling_rate": ["sample_rate_hz"],
+    "machine_transcript": ["transcript_hypothesis"],
+    "confidence": ["confidence.calibrated"],
+    "status": ["quality"],
+    "needs_review": ["human_review"]
+  },
+  "hypotheses": {
+    "whisper_large": ["transcript_hypothesis"],
+    "indicconformer": ["second_transcript"]
+  },
+  "logprobs": {"whisper_large": ["confidence.avg_logprob"]},
+  "no_speech_prob": ["confidence.no_speech_prob"],
+  "serious_flags": ["REPETITION_LOOP", "EMPTY_TRANSCRIPT", "UNCOVERED_SPEECH", "LID_CONFLICT", "SCRIPT_MISMATCH"]
+}
