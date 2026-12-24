@@ -42,7 +42,8 @@ class IndicConformer:
         self.masks = json.loads((assets / 'language_masks.json').read_text(encoding='utf-8'))
         self.provider = self.encoder.get_providers()[0]
 
-    def transcribe(self, audio, language):
+    def path(self, audio, language):
+        """Best token per encoder frame."""
         import torch
         wav = torch.from_numpy(audio).unsqueeze(0)
         with torch.no_grad():
@@ -50,13 +51,33 @@ class IndicConformer:
         encoded, _ = self.encoder.run(['outputs', 'encoded_lengths'],
                                       {'audio_signal': signal.numpy(), 'length': length.numpy()})
         logits = self.ctc.run(['logprobs'], {'encoder_output': encoded})[0][0][:, self.masks[language]]
-        return ctc_text(logits.argmax(-1).tolist(), self.vocab[language])
+        return logits.argmax(-1).tolist()
+
+    def transcribe(self, audio, language):
+        return ctc_text(self.path(audio, language), self.vocab[language])
+
+    def words(self, audio, language):
+        return ctc_words(self.path(audio, language), self.vocab[language], len(audio))
 
 
 def ctc_text(path, vocab, blank=BLANK):
     """Greedy CTC: merge repeats, then drop blanks."""
     kept = [t for i, t in enumerate(path) if t != blank and (i == 0 or t != path[i - 1])]
     return ''.join(vocab[t] for t in kept).replace('\u2581', ' ').strip()
+
+
+def ctc_words(path, vocab, samples, blank=BLANK):
+    """Words with sample times taken from the frames where their tokens fire."""
+    words, step = [], samples / max(1, len(path))
+    for i, t in enumerate(path):
+        if t == blank or (i and t == path[i - 1]):
+            continue
+        token = vocab[t]
+        if token.startswith('\u2581') or not words:
+            words.append({'text': '', 'start': round(i * step), 'end': 0})
+        words[-1]['text'] += token.replace('\u2581', '')
+        words[-1]['end'] = round((i + 1) * step)
+    return [w for w in words if w['text']]
 
 
 def disagreement(a, b):
