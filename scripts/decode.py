@@ -1,12 +1,13 @@
-r"""Long-window pipeline: decode 20-28 s windows with one recording-level language, then attribute words to speakers.
+r"""Second pipeline: short windows, one language per recording, IndicConformer first, words attributed to speakers.
 
 Differences from local_pilot.py, each aimed at a measured pilot failure:
   - stereo call legs are decoded separately instead of being mixed
   - language is pooled over the recording instead of guessed per short clip
-  - Whisper and IndicConformer hear 20-28 s of context, cut at real silences
-  - every row carries both transcripts; nothing is ever accepted automatically
+  - windows are up to 8 s, cut at real silences. 15 s and 28 s were tried first and were worse for both models
+  - IndicConformer gives the main transcript for the languages it knows; Whisper is the second opinion
+Nothing is ever accepted automatically.
 
-  python scripts\long_decode.py --audio data\raw\audio_022.wav --out data\long --diarize
+  python scripts\decode.py --audio data\raw\audio_022.wav --out data\v2 --diarize
 """
 import argparse
 import json
@@ -66,7 +67,7 @@ def decode(path, models, indic, a):
     recording = stable_id(path.name, sha256_file(path))[:16]
     streams = timed('load', lambda: load_streams(path, a.max_seconds))
     speech = {name: timed('vad', lambda: models.vad(y)) for name, y in streams}
-    windows = [(name, y, s, e) for name, y in streams for s, e in pack_windows(speech[name])]
+    windows = [(name, y, s, e) for name, y in streams for s, e in pack_windows(speech[name], max_s=a.window, min_s=a.window / 2)]
     probs = [((e - s) / SR, timed('lid', lambda: lid_probs(models, y[s:e])))
              for _, y, s, e in windows if e - s >= SR]
     language, share = (a.language, None) if a.language else pool_language(probs)
@@ -80,31 +81,32 @@ def decode(path, models, indic, a):
         lo, hi = max(0, s - PAD), min(len(y), e + PAD)
         clip = y[lo:hi]
         asr = timed('whisper', lambda: models.asr(clip, language if language != 'und' else None))
-        words = [{**w, 'speaker': speaker_of(w['start'], w['end'], tracks[name], NEAR)} for w in shift(asr['words'], lo)]
-        second = shift(timed('indicconformer', lambda: indic.words(clip, language)), lo) if language in indic.masks else None
-        flags = whisper_flags(asr, language)
-        turns = turns_from_words(words, TURN_GAP)
+        whisper = shift(asr['words'], lo)
+        indian = shift(timed('indicconformer', lambda: indic.words(clip, language)), lo) if language in indic.masks else []
+        main, other, main_name = (indian, whisper, 'indicconformer') if indian else (whisper, None, 'whisper')
+        flags = whisper_flags(asr, language) + ([] if indian else ['VERIFIER_MISSING'])
+        main = [{**w, 'speaker': speaker_of(w['start'], w['end'], tracks[name], NEAR)} for w in main]
+        turns = turns_from_words(main, TURN_GAP)
         edges = [(t[-1]['end'] + n[0]['start']) // 2 for t, n in zip(turns, turns[1:])]
         for turn, start, end in zip(turns, [lo] + edges, edges + [hi]):
-            if end <= start:
-                end = start + 1
-            text = ''.join(w['text'] for w in turn).strip()
-            other = words_between(second, start, end) if second is not None else None
-            other_text = ' '.join(w['text'] for w in other) if other is not None else None
+            end = max(end, start + 1)
+            text = ' '.join(w['text'].strip() for w in turn)
+            second = words_between(other, start, end) if other is not None else None
+            second_text = ' '.join(w['text'].strip() for w in second) if second is not None else None
             speaker = turn[0]['speaker']
             rows.append({
                 'segment_id': stable_id(recording, name, start, end), 'recording_id': recording, 'stream_id': name,
                 'start_sample': start, 'end_sample': end, 'start_s': start / SR, 'end_s': end / SR,
                 'duration_s': (end - start) / SR, 'sample_rate_hz': SR, 'speaker_id': speaker,
-                'language': language, 'language_share': share, 'transcript_hypothesis': text,
-                'words': shift(turn, -start), 'second_transcript': other_text,
-                'second_words': shift(other, -start) if other is not None else None,
-                'grapheme_disagreement': disagreement(text, other_text) if other_text is not None else None,
+                'language': language, 'language_share': share, 'main_model': main_name,
+                'transcript_hypothesis': text, 'words': shift(turn, -start),
+                'second_transcript': second_text, 'second_words': shift(second, -start) if second is not None else None,
+                'grapheme_disagreement': disagreement(text, second_text) if second is not None else None,
                 'confidence': {'avg_logprob': float(np.mean([math.log(max(w['probability'], 1e-6)) for w in turn])),
-                               'window_avg_logprob': asr['avg_logprob'], 'no_speech_prob': asr['no_speech_prob']},
+                               'whisper_avg_logprob': asr['avg_logprob'], 'no_speech_prob': asr['no_speech_prob']},
                 'flags': sorted(set(flags + ([] if speaker else ['SPEAKER_UNCERTAIN']))),
                 'quality': 'HUMAN_REVIEW', 'human_review': True, 'validated_transcript': None,
-                'source_path': str(path), 'model_versions': dict(models.versions), 'schema_version': '2.0-long'})
+                'source_path': str(path), 'model_versions': dict(models.versions), 'schema_version': '2.0'})
     seconds = sum(len(y) for _, y in streams) / SR / len(streams)
     info = {'file': path.name, 'recording_id': recording, 'streams': len(streams), 'audio_s': seconds,
             'windows': len(windows), 'rows': len(rows), 'language': language, 'language_share': share,
@@ -119,6 +121,7 @@ def main():
     ap.add_argument('--max-seconds', type=float, default=0)
     ap.add_argument('--whisper-model', default='turbo')
     ap.add_argument('--device', default='cuda')
+    ap.add_argument('--window', type=float, default=8, help='longest window in seconds')
     ap.add_argument('--language', help='force this language (oracle test); default pools it over the recording')
     ap.add_argument('--diarize', action='store_true')
     a = ap.parse_args()

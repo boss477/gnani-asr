@@ -17,6 +17,8 @@ import time
 from collections import Counter
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from gnani.validation import edit_distance, normalized  # noqa: E402
 
@@ -43,7 +45,7 @@ class IndicConformer:
         self.provider = self.encoder.get_providers()[0]
 
     def path(self, audio, language):
-        """Best token per encoder frame."""
+        """Best token per encoder frame, and its probability."""
         import torch
         wav = torch.from_numpy(audio).unsqueeze(0)
         with torch.no_grad():
@@ -51,13 +53,15 @@ class IndicConformer:
         encoded, _ = self.encoder.run(['outputs', 'encoded_lengths'],
                                       {'audio_signal': signal.numpy(), 'length': length.numpy()})
         logits = self.ctc.run(['logprobs'], {'encoder_output': encoded})[0][0][:, self.masks[language]]
-        return logits.argmax(-1).tolist()
+        p = np.exp(logits - logits.max(-1, keepdims=True))
+        return logits.argmax(-1).tolist(), (1 / p.sum(-1)).tolist()
 
     def transcribe(self, audio, language):
-        return ctc_text(self.path(audio, language), self.vocab[language])
+        return ctc_text(self.path(audio, language)[0], self.vocab[language])
 
     def words(self, audio, language):
-        return ctc_words(self.path(audio, language), self.vocab[language], len(audio))
+        path, probability = self.path(audio, language)
+        return ctc_words(path, self.vocab[language], len(audio), probability)
 
 
 def ctc_text(path, vocab, blank=BLANK):
@@ -66,7 +70,7 @@ def ctc_text(path, vocab, blank=BLANK):
     return ''.join(vocab[t] for t in kept).replace('\u2581', ' ').strip()
 
 
-def ctc_words(path, vocab, samples, blank=BLANK):
+def ctc_words(path, vocab, samples, probability=None, blank=BLANK):
     """Words with sample times taken from the frames where their tokens fire."""
     words, step = [], samples / max(1, len(path))
     for i, t in enumerate(path):
@@ -74,9 +78,11 @@ def ctc_words(path, vocab, samples, blank=BLANK):
             continue
         token = vocab[t]
         if token.startswith('\u2581') or not words:
-            words.append({'text': '', 'start': round(i * step), 'end': 0})
+            words.append({'text': '', 'start': round(i * step), 'end': 0, 'probability': 1.0})
         words[-1]['text'] += token.replace('\u2581', '')
         words[-1]['end'] = round((i + 1) * step)
+        if probability:
+            words[-1]['probability'] = min(words[-1]['probability'], probability[i])
     return [w for w in words if w['text']]
 
 
