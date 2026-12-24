@@ -1,0 +1,15 @@
+# Never commit the company's audio, transcripts or brief.
+sample_output/
+problemStatement/
+data/
+gold/
+runs/
+models/
+*.wav
+*.zip
+*.jsonl
+__pycache__/
+*.pyc
+.venv*/
+.pytest_cache/
+*.egg-info/
