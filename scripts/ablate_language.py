@@ -32,7 +32,7 @@ def main():
         for r in rows:
             clip = y[r['start_sample']:r['end_sample']]
             asr = models.asr(clip, a.language)
-            r.update(language=a.language, transcript_hypothesis=asr['text'], words=asr['words'],
+            r.update(language=a.language, asr_language=a.language, transcript_hypothesis=asr['text'], words=asr['words'],
                      second_words=indic.words(clip, a.language), flags=whisper_flags(asr, a.language))
             r['second_transcript'] = ' '.join(w['text'] for w in r['second_words'])
         folder = Path(a.out) / p.parent.name
