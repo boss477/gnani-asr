@@ -1,0 +1,12 @@
+# Windows pilot, Python 3.12. For CUDA install torch first, see README.md.
+torch==2.6.0
+torchaudio==2.6.0
+openai-whisper==20250625
+speechbrain==1.0.3
+silero-vad==5.1.2
+soundfile
+scipy
+numpy
+# optional, only for --diarize:
+# pyannote.audio==3.3.2
+# huggingface-hub==0.28.1
