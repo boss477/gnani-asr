@@ -7,12 +7,15 @@ The epoch is chosen on dev. Every epoch is saved; run the same command again to 
 import argparse
 import csv
 import json
+import os
 import random
 import sys
 import time
 from pathlib import Path
 
-import soundfile as sf
+os.environ['USE_HUB_KERNELS'] = 'NO'  # optional GPU add-ons that need a download; training fails offline without this
+
+import soundfile as sf  # noqa: E402
 import torch
 from peft import LoraConfig, get_peft_model, get_peft_model_state_dict, set_peft_model_state_dict
 from transformers import WhisperForConditionalGeneration, WhisperProcessor
