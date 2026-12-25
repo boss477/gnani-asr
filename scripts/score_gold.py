@@ -4,6 +4,7 @@ r"""Score pipeline runs against blind transcripts of raw-audio windows.
 
 Words are placed on the recording clock and cut to each gold window, so runs with different segments are
 comparable. `name:second` scores the second transcript of a run. Reads --split test only when asked.
+If gold/english_spellings.csv (english,native) exists, an English word written in native script is not an error.
 """
 import argparse
 import csv
@@ -13,7 +14,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
-from gnani.scoring import align, bootstrap, is_latin, normalise  # noqa: E402
+from gnani.scoring import align, bootstrap, errors, is_latin, normalise  # noqa: E402
 
 BUCKETS = ((1, '<1s'), (3, '1-3s'), (float('inf'), '>3s'))
 
@@ -30,11 +31,38 @@ def load_run(folder, field):
     return {k: sorted(v, key=lambda x: x[0]) for k, v in out.items()}
 
 
-def score_clip(reference, words):
+def load_spellings(gold):
+    """{english word: [accepted native spellings]}"""
+    path, out = Path(gold) / 'english_spellings.csv', defaultdict(list)
+    if path.exists():
+        with open(path, encoding='utf-8-sig') as fh:
+            for r in csv.DictReader(fh):
+                if (r['native'] or '').strip():
+                    out[normalise(r['english'])].append(normalise(r['native']).replace(' ', ''))
+    return out
+
+
+def accept_spellings(ref_words, hyp, spellings):
+    """Use the native spelling of an English word wherever that brings the reference closer to the output."""
+    words = list(ref_words)
+    best = errors(''.join(words), hyp)[0]
+    for i, w in enumerate(ref_words):
+        for native in spellings.get(w, ()):
+            trial = words[:i] + [native] + words[i + 1:]
+            edits = errors(''.join(trial), hyp)[0]
+            if edits < best:
+                words, best = trial, edits
+    return words
+
+
+def score_clip(reference, words, spellings=None):
     """Edits for characters and words, plus character edits by the duration of the segment that produced them."""
     ref_words = normalise(reference.replace('[?]', ' ')).split()
     pairs = [(t, d) for _, text, d in words for t in normalise(text).split()]
-    ref, hyp = ''.join(ref_words), ''.join(t for t, _ in pairs)
+    hyp = ''.join(t for t, _ in pairs)
+    english = [is_latin(w) for w in ref_words]
+    ref_words = accept_spellings(ref_words, hyp, spellings or {})
+    ref = ''.join(ref_words)
     seconds = [d for t, d in pairs for _ in t]
     ops = align(ref, hyp)
     buckets, last = defaultdict(lambda: [0, 0]), None
@@ -44,7 +72,7 @@ def score_clip(reference, words):
         buckets[name][0] += op != '='
         buckets[name][1] += i is not None
     word_ops = align(ref_words, [t for t, _ in pairs])
-    latin = [op != '=' for op, i, _ in word_ops if i is not None and is_latin(ref_words[i])]
+    latin = [op != '=' for op, i, _ in word_ops if i is not None and english[i]]
     return {'edits': sum(o != '=' for o, _, _ in ops), 'chars': len(ref),
             'word_edits': sum(o != '=' for o, _, _ in word_ops), 'words': len(ref_words),
             'latin_wrong': sum(latin), 'latin': len(latin), 'buckets': buckets}
@@ -64,7 +92,7 @@ def main():
     empty = [c for c, t in texts.items() if not t]
     if empty:
         print(f'skipping {len(empty)} of {len(key)} clips with no transcript yet: {" ".join(empty)}')
-    detail = []
+    detail, spellings = [], load_spellings(gold)
     for spec in a.run:
         name, folder = spec.split('=', 1)
         words = load_run(folder, 'second_words' if name.endswith(':second') else 'words')
@@ -73,7 +101,7 @@ def main():
             if r['clip'] in empty:
                 continue
             inside = [w for w in words.get(r['source'], []) if float(r['start_s']) <= w[0] < float(r['end_s'])]
-            s = score_clip(texts[r['clip']], inside)
+            s = score_clip(texts[r['clip']], inside, spellings)
             for b, (e, n) in s.pop('buckets').items():
                 buckets[b][0] += e
                 buckets[b][1] += n
