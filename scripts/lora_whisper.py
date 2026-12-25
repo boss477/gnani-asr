@@ -72,6 +72,7 @@ def main():
     ap.add_argument('--lr', type=float, default=5e-4)
     ap.add_argument('--rank', type=int, default=16)
     ap.add_argument('--limit', type=int, default=0, help='clips per split, for a quick check')
+    ap.add_argument('--score-only', action='store_true', help='score the model as it is on FLEURS test, no training')
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     random.seed(13)
@@ -105,6 +106,9 @@ def main():
     log.update(train_clips=len(train), train_clips_too_long=len(splits['train']) - len(train))
     if 'test_before' not in log:
         test('test_before')
+        if a.score_only:
+            save()
+            return
         log['dev_before'], _ = score(model, processor, splits['dev'], a.batch, a.device)
         save()
     model = get_peft_model(model, LoraConfig(r=a.rank, lora_alpha=2 * a.rank, lora_dropout=.05, target_modules=['q_proj', 'v_proj']))
