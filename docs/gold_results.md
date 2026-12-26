@@ -47,4 +47,5 @@ Quote the row without T07 as well. The submitted pipeline fell into repetition l
 The 9 test recordings (1,975 s) took 1,679 s on an 8 GB laptop GPU: about 0.85 h per hour of audio.
 
 Reproduce: `python scripts/score_gold.py --gold <gold> --split test --run old=data/v1_test new=data/v2_test new_whisper:second=data/v2_test`.
-The audio, transcripts and per-clip outputs are not in this repository.
+The 20 reference transcripts (14 test, 6 tuning) are stored locally in `gold/transcribe`. They, the audio and the per-clip
+outputs are deliberately not in this repository, because they are company data.
