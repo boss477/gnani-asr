@@ -28,8 +28,8 @@ On 14 Tamil test clips from 9 recordings that were not used for tuning:
 | Whisper small + LoRA | Fine-tuning exercise, not used in the pipeline | 33.6% to 15.3% CER on public FLEURS Tamil |
 
 The submitted pipeline scored 57.8% CER on the same clips, or 34.4% against 11.4% without one clip where it looped.
-Read the limits in [`docs/gold_results.md`](docs/gold_results.md) before quoting these, above all how the reference transcripts
-were made. Fine-tuning details are in [`docs/lora_results.md`](docs/lora_results.md).
+Read the limits in [`docs/gold_results.md`](docs/gold_results.md) before quoting these, above all the note on the reference
+transcripts. Fine-tuning details are in [`docs/lora_results.md`](docs/lora_results.md).
 
 **Reference transcripts:** 20 of the 21 Tamil windows have one, about 12 minutes of audio: 14 for testing and 6 for tuning.
 They are used for scoring but kept out of this repository, because the audio and its transcripts belong to the company.
