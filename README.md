@@ -17,6 +17,22 @@ flowchart LR
   K -->|approved, no open issue| L[ACCEPT: train.jsonl]
 ```
 
+## Results
+
+On 14 Tamil test clips from 9 recordings that were not used for tuning:
+
+| Model | Role | Result |
+|---|---|---|
+| IndicConformer 600M | Main transcript in the new pipeline (`scripts/decode.py`) | 13.6% CER |
+| Whisper turbo | Second opinion in the new pipeline | 38.1% CER on the same clips; used to flag clips for review |
+| Whisper small + LoRA | Fine-tuning exercise, not used in the pipeline | 33.6% to 15.3% CER on public FLEURS Tamil |
+
+The submitted pipeline scored 57.8% CER on the same clips, or 34.4% against 11.4% without one clip where it looped.
+Read the limits in [`docs/gold_results.md`](docs/gold_results.md) before quoting these, above all how the reference transcripts
+were made. Fine-tuning details are in [`docs/lora_results.md`](docs/lora_results.md).
+
+The diagram above and the status below describe the submitted pipeline.
+
 ## Status
 
 Run on a few Hindi, Tamil and Kannada clips on an 8 GB RTX 4060 Laptop GPU. **Not** run on all 82 files.

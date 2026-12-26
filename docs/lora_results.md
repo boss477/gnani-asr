@@ -29,6 +29,15 @@ The epoch with the lowest dev CER was used. Test was scored once before and once
 - 21 clips are still above 50% CER, against 45 before.
 - The public model is much better. It saw far more Tamil, but it was also trained differently, so the gap is not explained by data alone.
 
+## Follow-up: the same LoRA on the public Tamil model
+| `vasista22/whisper-tamil-small` | Dev CER | Test CER | Test WER |
+|---|---|---|---|
+| As released | 2.9% | 6.4% | 23.5% |
+| + LoRA, best of 2 epochs (learning rate 1e-4) | 3.8% | 7.5% | 24.6% |
+
+It got slightly worse. The model's page lists FLEURS train and dev among its training data, so this data was not new to it,
+and its dev score here is not a fair estimate.
+
 ## Limits
 - FLEURS is read speech. This does not show how the model does on phone calls, and it is not used in the pipeline.
 - One seed and one setting: no ablation of rank or learning rate.

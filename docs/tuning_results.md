@@ -28,5 +28,6 @@ Main transcript: Whisper turbo in the first two columns, IndicConformer in the n
 
 ## Compute time, new pipeline, audio_022
 Whisper 1,508 s, diarization 592 s, IndicConformer 49 s, language ID 10 s, voice detection 9 s: about 2.5 h per hour of audio on an 8 GB laptop GPU.
+This is one call. The 9 test recordings later took about 0.85 h per hour of audio; see `gold_results.md`.
 
 Reproduce: `scripts/compare_runs.py`.
