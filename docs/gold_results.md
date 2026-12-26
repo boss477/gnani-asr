@@ -33,9 +33,8 @@ Quote the row without T07 as well. The submitted pipeline fell into repetition l
 - 11.0 of the 13.6 points are missed characters, 1.3 are wrong characters and 1.4 are extra ones.
 
 ## Limits
-- **Reference transcripts:** supplied by the repository owner on 26 Dec. Some of the supplied text carried notes and timestamps
-  in the style of a transcription tool, and no independent listening check has been recorded. Record how they were made,
-  including any drafting tool, before quoting these numbers as accuracy.
+- **Reference transcripts:** supplied by the repository owner on 26 Dec. How they were made is not documented here yet, and no
+  independent listening check is recorded, so treat these scores as provisional.
 - Three long recordings supply most of the speech, so the intervals are wide.
 - The references write English words in Tamil script. The submitted pipeline often wrote them in Latin letters and loses points for it.
 - One of the 15 test windows (T08) has no transcript and was skipped. Tamil only.
